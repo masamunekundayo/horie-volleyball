@@ -155,7 +155,7 @@
     }
   }
 
-  /* 横向きコート */
+  /* ネット上コート（左90度回転） */
   .court-wrapper {
     background: var(--court-bg);
     border: 2px solid var(--court-line);
@@ -173,38 +173,31 @@
     color: var(--muted);
   }
 
-  .court-board {
-    display: grid;
-    grid-template-columns: 1fr 1fr 22px;
-    gap: 8px;
-    align-items: stretch;
-  }
-
-  .zone-col {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-
-  .zone-label {
-    text-align: center;
-    font-size: 12px;
-    font-weight: 700;
-    color: var(--muted);
-  }
-
-  .net-bar {
+  .net-bar-top {
     background: var(--text);
     color: #fff;
     border-radius: 6px;
-    writing-mode: vertical-rl;
     text-align: center;
+    font-size: 13px;
+    font-weight: 900;
+    letter-spacing: 6px;
+    padding: 5px 8px;
+    margin-bottom: 8px;
+  }
+
+  .zone-row-label {
     font-size: 12px;
     font-weight: 800;
-    letter-spacing: 3px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    color: var(--muted);
+    margin-bottom: 4px;
+    padding-left: 2px;
+  }
+
+  .court-row-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-bottom: 8px;
   }
 
   /* 選手マス（背番号の横に名前をデカめに配置） */
@@ -212,12 +205,12 @@
     background: #ffffff;
     border: 2px solid var(--border-strong);
     border-radius: 10px;
-    padding: 10px 12px;
-    min-height: 86px;
+    padding: 8px 10px;
+    min-height: 82px;
     display: flex;
     flex-direction: column;
     justify-content: center;
-    gap: 6px;
+    gap: 5px;
     cursor: pointer;
     position: relative;
   }
@@ -242,7 +235,7 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    font-size: 12px;
+    font-size: 11px;
     font-weight: 700;
     color: var(--muted);
   }
@@ -250,12 +243,12 @@
   .pos-main-row {
     display: flex;
     align-items: baseline;
-    gap: 10px;
+    gap: 8px;
     overflow: hidden;
   }
 
   .pos-num {
-    font-size: 28px;
+    font-size: 25px;
     font-weight: 900;
     line-height: 1;
     color: var(--text);
@@ -263,7 +256,7 @@
   }
 
   .pos-name-big {
-    font-size: 21px;
+    font-size: 19px;
     font-weight: 900;
     line-height: 1.15;
     color: var(--text);
@@ -275,7 +268,7 @@
   .badge-lib {
     background: var(--libero);
     color: #fff;
-    font-size: 11px;
+    font-size: 10px;
     font-weight: 800;
     padding: 1px 6px;
     border-radius: 999px;
@@ -284,7 +277,7 @@
   .badge-alert {
     background: var(--danger);
     color: #fff;
-    font-size: 11px;
+    font-size: 10px;
     font-weight: 800;
     padding: 1px 6px;
     border-radius: 999px;
@@ -292,7 +285,7 @@
 
   /* リベロ待機バー（コート下） */
   .libero-bar {
-    margin-top: 8px;
+    margin-top: 6px;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -606,10 +599,11 @@
   }
 
   /* 相手ローテページ */
-  .opp-court-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr 22px;
-    gap: 8px;
+  .opp-court-wrapper {
+    background: var(--court-bg);
+    border: 2px solid var(--court-line);
+    border-radius: 12px;
+    padding: 10px;
     margin-bottom: 12px;
   }
 
@@ -849,30 +843,32 @@
   </div>
 </div>
 
-<!-- 1. メイン画面 -->
+<!-- 1. メイン画面（ネット上コート＋特大ローテ＋タイムアウト＋選手交代＋相手攻撃メモ） -->
 <section class="page active" id="page-main">
   <div class="main-grid">
-    <!-- 左：横向きコート＋特大ローテボタン -->
+    <!-- 左：ネット上コート＋特大ローテボタン -->
     <div>
       <div class="court-wrapper">
         <div class="court-header">
-          <span>自チームコート（左：後衛 → 右：前衛）</span>
+          <span>自チームコート（上：ネット／前衛 → 下：後衛）</span>
           <span id="rotCountLabel">ローテ：0回</span>
         </div>
-        <div class="court-board">
-          <div class="zone-col">
-            <div class="zone-label">後衛（左）</div>
-            <div class="pos-card" data-pos="5"></div>
-            <div class="pos-card" data-pos="6"></div>
-            <div class="pos-card" data-pos="1"></div>
-          </div>
-          <div class="zone-col">
-            <div class="zone-label">前衛（ネット側）</div>
-            <div class="pos-card" data-pos="4"></div>
-            <div class="pos-card" data-pos="3"></div>
-            <div class="pos-card" data-pos="2"></div>
-          </div>
-          <div class="net-bar">NET</div>
+
+        <div class="net-bar-top">▲ NET（ネット） ▲</div>
+
+        <!-- 左90度回転：上段が前衛(4,3,2)、下段が後衛(5,6,1) -->
+        <div class="zone-row-label">前衛（ネット側）</div>
+        <div class="court-row-3">
+          <div class="pos-card" data-pos="4"></div>
+          <div class="pos-card" data-pos="3"></div>
+          <div class="pos-card" data-pos="2"></div>
+        </div>
+
+        <div class="zone-row-label">後衛（手前側）</div>
+        <div class="court-row-3">
+          <div class="pos-card" data-pos="5"></div>
+          <div class="pos-card" data-pos="6"></div>
+          <div class="pos-card" data-pos="1"></div>
         </div>
 
         <div class="libero-bar">
@@ -966,28 +962,32 @@
   </div>
 </section>
 
-<!-- 2. 相手ローテ画面 -->
+<!-- 2. 相手ローテ画面（こちらもネット上・左90度回転） -->
 <section class="page" id="page-opp">
   <div class="card">
     <div class="card-title">
       <span>相手チーム ローテーション（タップで背番号・エース設定）</span>
       <span id="oppRotCount">ローテ：0回</span>
     </div>
-    <div class="opp-court-grid">
-      <div class="zone-col">
-        <div class="zone-label">前衛（ネット側）</div>
+
+    <div class="opp-court-wrapper">
+      <div class="net-bar-top">▲ NET（ネット） ▲</div>
+
+      <div class="zone-row-label">前衛（ネット側）</div>
+      <div class="court-row-3">
         <div class="opp-card" data-opp="2"></div>
         <div class="opp-card" data-opp="3"></div>
         <div class="opp-card" data-opp="4"></div>
       </div>
-      <div class="zone-col">
-        <div class="zone-label">後衛（右）</div>
+
+      <div class="zone-row-label">後衛（手前側）</div>
+      <div class="court-row-3">
         <div class="opp-card" data-opp="1"></div>
         <div class="opp-card" data-opp="6"></div>
         <div class="opp-card" data-opp="5"></div>
       </div>
-      <div class="net-bar">NET</div>
     </div>
+
     <div class="opp-actions">
       <button class="btn-primary" id="oppRotateBtn">↻ 相手ローテ回す</button>
       <button class="btn-secondary" id="oppUndoBtn">↺ 1つ戻す</button>
@@ -1035,7 +1035,7 @@
 </div>
 
 <script>
-const STORAGE_KEY = 'vb_coach_board_v3';
+const STORAGE_KEY = 'vb_coach_board_v4';
 
 const defaultState = {
   oppName: '',
@@ -1327,7 +1327,6 @@ function openPosModal(pos) {
       if (otherPos) {
         state.court[otherPos] = currentId;
       } else {
-        // コート外（控え）からの交代
         const shouldCount = document.getElementById('countSubCheck').checked;
         if (shouldCount && state.subUsed < 6) {
           state.subUsed++;
@@ -1609,7 +1608,7 @@ function renderSub() {
   const used = state.subUsed || 0;
   const rem = Math.max(0, 6 - used);
   const txt = document.getElementById('subCountText');
-  txt.textContent = `使用 ${used} / 6回（残 ${rem}回）`;
+  txt.textContent = `使用 ${used} / 6回（残 6回）`.replace('残 6回', `残 ${rem}回`);
   txt.className = 'sub-count-display' + (used >= 6 ? ' max' : used >= 4 ? ' warn' : '');
 
   const dots = document.getElementById('subDots');
