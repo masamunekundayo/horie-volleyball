@@ -85,13 +85,23 @@
     flex-wrap: wrap;
   }
 
+  .match-date-input {
+    padding: 6px 8px;
+    border: 1.5px solid var(--border-strong);
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 700;
+    background: var(--surface);
+    color: var(--text);
+  }
+
   .opp-name-input {
     padding: 6px 10px;
     border: 1.5px solid var(--border-strong);
     border-radius: 8px;
     font-size: 14px;
     font-weight: 700;
-    width: 170px;
+    width: 155px;
     background: var(--surface);
     color: var(--text);
   }
@@ -377,6 +387,8 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
   }
 
   /* タイムアウト */
@@ -693,6 +705,12 @@
   }
 
   /* 試合記録一覧ページ */
+  .export-btns {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
   .record-list {
     display: flex;
     flex-direction: column;
@@ -831,6 +849,7 @@
     <button class="tab-btn" data-page="records">試合記録</button>
   </div>
   <div class="top-right">
+    <input type="date" class="match-date-input" id="matchDateInput" aria-label="試合日">
     <input type="text" class="opp-name-input" id="oppNameInput" placeholder="対戦校名を入力">
     <div class="set-box">
       <span>第</span>
@@ -856,7 +875,6 @@
 
         <div class="net-bar-top">▲ NET（ネット） ▲</div>
 
-        <!-- 左90度回転：上段が前衛(4,3,2)、下段が後衛(5,6,1) -->
         <div class="zone-row-label">前衛（ネット側）</div>
         <div class="court-row-3">
           <div class="pos-card" data-pos="4"></div>
@@ -962,7 +980,7 @@
   </div>
 </section>
 
-<!-- 2. 相手ローテ画面（こちらもネット上・左90度回転） -->
+<!-- 2. 相手ローテ画面 -->
 <section class="page" id="page-opp">
   <div class="card">
     <div class="card-title">
@@ -1023,7 +1041,11 @@
   <div class="card">
     <div class="card-title">
       <span>保存されたセット記録一覧</span>
-      <button class="mini-btn" id="clearAllRecordsBtn" style="color:#dc2626;">全履歴削除</button>
+      <div class="export-btns">
+        <button class="mini-btn" id="exportCsvBtn">CSVダウンロード</button>
+        <button class="mini-btn" id="copyTextBtn">テキストコピー</button>
+        <button class="mini-btn" id="clearAllRecordsBtn" style="color:#dc2626;">全履歴削除</button>
+      </div>
     </div>
     <div class="record-list" id="recordList"></div>
   </div>
@@ -1035,9 +1057,18 @@
 </div>
 
 <script>
-const STORAGE_KEY = 'vb_coach_board_v4';
+const STORAGE_KEY = 'vb_coach_board_v6';
+
+function getTodayStr() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
 
 const defaultState = {
+  matchDate: getTodayStr(),
   oppName: '',
   setNum: 1,
   roster: [
@@ -1107,7 +1138,14 @@ document.querySelectorAll('.tab-btn').forEach(btn => {
   });
 });
 
-// 対戦校名＆セット数
+// 試合日・対戦校名＆セット数
+const matchDateInput = document.getElementById('matchDateInput');
+matchDateInput.value = state.matchDate || getTodayStr();
+matchDateInput.addEventListener('change', () => {
+  state.matchDate = matchDateInput.value;
+  saveState();
+});
+
 const oppNameInput = document.getElementById('oppNameInput');
 oppNameInput.value = state.oppName || '';
 oppNameInput.addEventListener('input', () => {
@@ -1125,9 +1163,10 @@ document.getElementById('setPlus').addEventListener('click', () => {
 // セット終了・記録モーダル
 document.getElementById('openSaveSetBtn').addEventListener('click', () => {
   const oppLabel = state.oppName.trim() || '対戦校未入力';
+  const dateLabel = state.matchDate || getTodayStr();
   const modal = document.getElementById('modalBox');
   modal.innerHTML = `
-    <h3>第${state.setNum}セット 終了記録（vs ${escapeHtml(oppLabel)}）</h3>
+    <h3>第${state.setNum}セット 終了記録（${escapeHtml(dateLabel)} / vs ${escapeHtml(oppLabel)}）</h3>
     <div class="score-modal-grid">
       <div class="score-modal-box">
         <div style="font-weight:800;font-size:14px;">自チーム 最終得点</div>
@@ -1161,12 +1200,9 @@ document.getElementById('openSaveSetBtn').addEventListener('click', () => {
       atkSummary = `計${totalAtk}本（左${pct('left')}% / 中${pct('mid')}% / 右${pct('right')}% / B${pct('back')}%）`;
     }
 
-    const now = new Date();
-    const dateStr = `${now.getMonth() + 1}/${now.getDate()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-
     state.records.unshift({
       id: 'rec_' + Date.now(),
-      date: dateStr,
+      matchDate: dateLabel,
       oppName: oppLabel,
       setNum: state.setNum,
       myScore,
@@ -1527,6 +1563,61 @@ document.getElementById('addPlayerBtn').addEventListener('click', () => {
   renderCourt();
 });
 
+// CSVダウンロード＆テキストコピー
+function csvCell(v) {
+  const s = String(v ?? '').replace(/"/g, '""');
+  return `"${s}"`;
+}
+
+document.getElementById('exportCsvBtn').addEventListener('click', () => {
+  if (!state.records || state.records.length === 0) {
+    return alert('書き出す試合記録がありません');
+  }
+  const headers = ['試合日', '対戦校', 'セット', '自チーム得点', '相手得点', '自TO使用', '相手TO使用', '選手交代回数', '相手攻撃集計', 'メモ'];
+  const rows = state.records.map(r => [
+    r.matchDate || r.date || '',
+    r.oppName || '',
+    r.setNum ?? '',
+    r.myScore ?? '',
+    r.oppScore ?? '',
+    r.myToUsed ?? 0,
+    r.oppToUsed ?? 0,
+    r.subUsed ?? 0,
+    r.atkSummary || '',
+    r.memo || ''
+  ].map(csvCell).join(','));
+
+  const csvContent = '\uFEFF' + [headers.map(csvCell).join(','), ...rows].join('\r\n');
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const datePart = state.matchDate || getTodayStr();
+  a.href = url;
+  a.download = `volleyball_records_${datePart}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+});
+
+document.getElementById('copyTextBtn').addEventListener('click', async () => {
+  if (!state.records || state.records.length === 0) {
+    return alert('コピーする試合記録がありません');
+  }
+  const lines = state.records.map(r => {
+    const d = r.matchDate || r.date || '';
+    const base = `【${d}】vs ${r.oppName} 第${r.setNum}セット：${r.myScore}-${r.oppScore}（TO自${r.myToUsed}/相${r.oppToUsed}・交代${r.subUsed}/6・${r.atkSummary}）`;
+    return r.memo ? `${base}\nメモ：${r.memo}` : base;
+  });
+  const text = lines.join('\n\n');
+  try {
+    await navigator.clipboard.writeText(text);
+    alert('試合記録をクリップボードにコピーしました！');
+  } catch {
+    prompt('以下をコピーしてください：', text);
+  }
+});
+
 // 試合記録全削除
 document.getElementById('clearAllRecordsBtn').addEventListener('click', () => {
   if (!confirm('保存された試合記録をすべて削除しますか？')) return;
@@ -1554,6 +1645,9 @@ function escapeHtml(str) {
 // 描画処理
 function renderTop() {
   document.getElementById('setNum').textContent = state.setNum;
+  if (document.getElementById('matchDateInput').value !== (state.matchDate || getTodayStr())) {
+    document.getElementById('matchDateInput').value = state.matchDate || getTodayStr();
+  }
 }
 
 function renderCourt() {
@@ -1608,7 +1702,7 @@ function renderSub() {
   const used = state.subUsed || 0;
   const rem = Math.max(0, 6 - used);
   const txt = document.getElementById('subCountText');
-  txt.textContent = `使用 ${used} / 6回（残 6回）`.replace('残 6回', `残 ${rem}回`);
+  txt.textContent = `使用 ${used} / 6回（残 ${rem}回）`;
   txt.className = 'sub-count-display' + (used >= 6 ? ' max' : used >= 4 ? ' warn' : '');
 
   const dots = document.getElementById('subDots');
@@ -1702,10 +1796,11 @@ function renderRecords() {
     const isWin = rec.myScore > rec.oppScore;
     const card = document.createElement('div');
     card.className = 'record-card';
+    const labelDate = rec.matchDate || rec.date || '';
     card.innerHTML = `
       <div class="record-head">
         <div>
-          <span style="font-weight:800;font-size:15px;">${escapeHtml(rec.date)} ｜ vs ${escapeHtml(rec.oppName)}（第${rec.setNum}セット）</span>
+          <span style="font-weight:800;font-size:15px;">${escapeHtml(labelDate)} ｜ vs ${escapeHtml(rec.oppName)}（第${rec.setNum}セット）</span>
         </div>
         <div style="display:flex;align-items:center;gap:10px;">
           <span class="record-score ${isWin ? 'record-win' : 'record-lose'}">${rec.myScore} - ${rec.oppScore}</span>
