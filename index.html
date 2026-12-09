@@ -1,0 +1,1235 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>VOLLEY TACTICS PRO - 監督用コートサイド管理</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans JP', sans-serif;
+      background-color: #0b1120;
+      color: #f8fafc;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+    /* カスタムスクロールバー（モーダル用） */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #1e293b; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb { background: #475569; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #64748b; }
+
+    /* コートライン装飾 */
+    .court-surface-home {
+      background: linear-gradient(135deg, #065f46 0%, #047857 100%);
+      box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.35);
+    }
+    .court-surface-away {
+      background: linear-gradient(135deg, #9a3412 0%, #c2410c 100%);
+      box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.35);
+    }
+    .player-card {
+      transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.15s ease;
+    }
+    .player-card:active {
+      transform: scale(0.96);
+    }
+    @keyframes pulse-red {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.8); border-color: #ef4444; }
+      50% { box-shadow: 0 0 0 8px rgba(239, 68, 68, 0); border-color: #fca5a5; }
+    }
+    .libero-front-warning {
+      animation: pulse-red 1.4s infinite;
+    }
+  </style>
+</head>
+<body class="h-screen w-screen overflow-hidden flex flex-col">
+
+  <!-- ==================== ヘッダーバー ==================== -->
+  <header class="h-14 bg-slate-900 border-b border-slate-800 px-3 flex items-center justify-between shrink-0 z-20">
+    <!-- 左：タイトル＆チーム名 -->
+    <div class="flex items-center gap-3">
+      <div class="flex items-center gap-2">
+        <span class="bg-amber-500 text-slate-950 font-black text-xs px-2 py-1 rounded-md tracking-wider">COACH BOARD</span>
+        <h1 class="font-bold text-base md:text-lg tracking-tight text-white hidden sm:block">VOLLEY TACTICS</h1>
+      </div>
+      <button onclick="openRosterModal()" class="bg-slate-800 hover:bg-slate-700 active:bg-slate-600 text-emerald-400 border border-emerald-500/40 px-3 py-1.5 rounded-lg text-xs md:text-sm font-bold flex items-center gap-1.5 transition">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+        選手登録・メンバー管理
+      </button>
+    </div>
+
+    <!-- 中央：セットカウント＆タイムアウト管理 -->
+    <div class="flex items-center gap-2 md:gap-4 bg-slate-950/80 px-3 py-1 rounded-xl border border-slate-800">
+      <!-- 自チーム T.O. & セット -->
+      <div class="flex items-center gap-2">
+        <span class="text-xs font-bold text-emerald-400">自T.O.</span>
+        <div id="home-to-dots" class="flex gap-1 cursor-pointer p-1" onclick="toggleTimeout('home')" title="タップでタイムアウト残数を切り替え">
+          <!-- JSで描画 -->
+        </div>
+        <div class="flex items-center bg-slate-800 rounded-lg px-2 py-0.5 ml-1">
+          <span class="text-[10px] text-slate-400 mr-1">SET</span>
+          <button onclick="changeSet('home', -1)" class="text-slate-400 hover:text-white px-1 font-bold">-</button>
+          <span id="home-sets" class="font-black text-base text-emerald-400 px-1.5">0</span>
+          <button onclick="changeSet('home', 1)" class="text-slate-400 hover:text-white px-1 font-bold">+</button>
+        </div>
+      </div>
+
+      <div class="h-6 w-px bg-slate-700"></div>
+
+      <!-- 相手チーム T.O. & セット -->
+      <div class="flex items-center gap-2">
+        <div class="flex items-center bg-slate-800 rounded-lg px-2 py-0.5 mr-1">
+          <span class="text-[10px] text-slate-400 mr-1">SET</span>
+          <button onclick="changeSet('away', -1)" class="text-slate-400 hover:text-white px-1 font-bold">-</button>
+          <span id="away-sets" class="font-black text-base text-orange-400 px-1.5">0</span>
+          <button onclick="changeSet('away', 1)" class="text-slate-400 hover:text-white px-1 font-bold">+</button>
+        </div>
+        <span class="text-xs font-bold text-orange-400">相手T.O.</span>
+        <div id="away-to-dots" class="flex gap-1 cursor-pointer p-1" onclick="toggleTimeout('away')" title="タップでタイムアウト残数を切り替え">
+          <!-- JSで描画 -->
+        </div>
+      </div>
+    </div>
+
+    <!-- 右：次セット・コート反転・使い方 -->
+    <div class="flex items-center gap-2">
+      <button onclick="swapCourtSides()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1" title="左右のコート表示を入れ替え">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/></svg>
+        <span class="hidden lg:inline">左右反転</span>
+      </button>
+      <button onclick="openNextSetModal()" class="bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold shadow">
+        次セットへ
+      </button>
+      <button onclick="openHelpModal()" class="bg-slate-800 hover:bg-slate-700 text-slate-300 w-8 h-8 rounded-lg flex items-center justify-center font-bold text-sm border border-slate-700" title="使い方">
+        ?
+      </button>
+    </div>
+  </header>
+
+  <!-- ==================== メインコンテンツ（iPad横画面 1画面収容） ==================== -->
+  <main class="flex-1 flex flex-col lg:flex-row gap-2.5 p-2.5 overflow-hidden">
+
+    <!-- 左・中央エリア：コートボード（自チーム＆相手チーム） -->
+    <section id="courts-wrapper" class="flex-[1.35] flex gap-2 bg-slate-900/90 border border-slate-800 rounded-2xl p-2.5 shadow-xl overflow-hidden">
+      
+      <!-- ===== 自チームコートパネル ===== -->
+      <div id="home-panel" class="flex-1 flex flex-col justify-between bg-slate-950/60 rounded-xl p-2 border border-emerald-500/20">
+        <!-- 上部コントロール -->
+        <div class="flex items-center justify-between gap-1 mb-1.5">
+          <div class="flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+            <span class="font-black text-sm text-emerald-300">自チーム</span>
+            <span id="home-setter-pos" class="text-[11px] bg-emerald-950 text-emerald-300 border border-emerald-700/50 px-1.5 py-0.5 rounded font-bold">S1</span>
+          </div>
+          <div class="flex items-center gap-1">
+            <button onclick="rotateTeam('home', -1)" class="bg-slate-800 hover:bg-slate-700 active:bg-slate-600 text-slate-200 px-2.5 py-1.5 rounded-lg text-xs font-bold border border-slate-700 flex items-center gap-1">
+              <span>↺</span> 戻す
+            </button>
+            <button onclick="rotateTeam('home', 1)" class="bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white px-3 py-1.5 rounded-lg text-xs md:text-sm font-black shadow-lg shadow-emerald-900/40 flex items-center gap-1">
+              <span>↻</span> ローテ回す
+            </button>
+          </div>
+        </div>
+
+        <!-- コートグリッド（自チーム：右側がネット想定） -->
+        <div class="relative flex-1 court-surface-home rounded-xl border-2 border-white/80 p-2 flex flex-col justify-between overflow-hidden">
+          <!-- アタックライン（前衛と後衛の境界） -->
+          <div id="home-attack-line" class="absolute top-0 bottom-0 right-[35%] w-0.5 bg-white/60 pointer-events-none"></div>
+          <div class="absolute top-1 right-[36%] text-[9px] text-white/60 font-bold pointer-events-none">後衛</div>
+          <div class="absolute top-1 right-2 text-[9px] text-amber-200/80 font-bold pointer-events-none">前衛(ネット側)</div>
+
+          <!-- 6ポジション配置（iPad視認性重視：左列=後衛5,6,1 / 右列=前衛4,3,2） -->
+          <div id="home-court-grid" class="grid grid-cols-2 grid-rows-3 gap-2 h-full z-10 pt-3">
+            <!-- JSで6枠を描画 -->
+          </div>
+        </div>
+
+        <!-- リベロ待機ベンチ（最大2名） -->
+        <div class="mt-2 bg-slate-900 border border-slate-800 rounded-xl p-1.5 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5 shrink-0">
+            <span class="bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[10px] font-black px-1.5 py-0.5 rounded">LIBERO</span>
+            <span class="text-[11px] text-slate-400 hidden sm:inline">後衛タップで交代</span>
+          </div>
+          <div id="libero-bench" class="flex items-center gap-1.5 flex-1 justify-end">
+            <!-- JSでL1・L2を描画 -->
+          </div>
+        </div>
+      </div>
+
+      <!-- 中央ネット表現 -->
+      <div class="w-3 flex flex-col items-center justify-center shrink-0">
+        <div class="h-full w-1.5 bg-gradient-to-b from-slate-600 via-white to-slate-600 rounded-full relative flex items-center justify-center">
+          <span class="bg-slate-950 text-slate-300 text-[9px] font-black px-1 py-2 rounded border border-slate-700 tracking-widest" style="writing-mode: vertical-rl;">NET</span>
+        </div>
+      </div>
+
+      <!-- ===== 相手チームコートパネル ===== -->
+      <div id="away-panel" class="flex-1 flex flex-col justify-between bg-slate-950/60 rounded-xl p-2 border border-orange-500/20">
+        <!-- 上部コントロール -->
+        <div class="flex items-center justify-between gap-1 mb-1.5">
+          <div class="flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-orange-400"></span>
+            <span class="font-black text-sm text-orange-300">相手チーム</span>
+            <span id="away-rot-label" class="text-[11px] bg-orange-950 text-orange-300 border border-orange-700/50 px-1.5 py-0.5 rounded font-bold">R1</span>
+          </div>
+          <div class="flex items-center gap-1">
+            <button onclick="rotateTeam('away', -1)" class="bg-slate-800 hover:bg-slate-700 active:bg-slate-600 text-slate-200 px-2.5 py-1.5 rounded-lg text-xs font-bold border border-slate-700 flex items-center gap-1">
+              <span>↺</span> 戻す
+            </button>
+            <button onclick="rotateTeam('away', 1)" class="bg-orange-600 hover:bg-orange-500 active:bg-orange-700 text-white px-3 py-1.5 rounded-lg text-xs md:text-sm font-black shadow-lg shadow-orange-900/40 flex items-center gap-1">
+              <span>↻</span> 相手ローテ
+            </button>
+          </div>
+        </div>
+
+        <!-- コートグリッド（相手チーム：左側がネット想定） -->
+        <div class="relative flex-1 court-surface-away rounded-xl border-2 border-white/80 p-2 flex flex-col justify-between overflow-hidden">
+          <!-- アタックライン -->
+          <div id="away-attack-line" class="absolute top-0 bottom-0 left-[35%] w-0.5 bg-white/60 pointer-events-none"></div>
+          <div class="absolute top-1 left-2 text-[9px] text-amber-200/80 font-bold pointer-events-none">前衛(ネット側)</div>
+          <div class="absolute top-1 left-[36%] text-[9px] text-white/60 font-bold pointer-events-none">後衛</div>
+
+          <!-- 6ポジション配置（相手視点の鏡合わせ：左列=前衛2,3,4 / 右列=後衛1,6,5） -->
+          <div id="away-court-grid" class="grid grid-cols-2 grid-rows-3 gap-2 h-full z-10 pt-3">
+            <!-- JSで6枠を描画 -->
+          </div>
+        </div>
+
+        <!-- 相手番号入力ガイド -->
+        <div class="mt-2 bg-slate-900 border border-slate-800 rounded-xl p-1.5 flex items-center justify-between text-[11px] text-slate-400">
+          <span>枠タップで背番号・★エース設定</span>
+          <button onclick="resetAwayNumbers()" class="text-orange-400 hover:text-orange-300 underline font-semibold">番号クリア</button>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ==================== 右側エリア：相手攻撃分析・クイックメモ ==================== -->
+    <aside class="flex-1 lg:max-w-[390px] xl:max-w-[430px] bg-slate-900 border border-slate-800 rounded-2xl p-3 flex flex-col justify-between gap-2.5 shadow-xl overflow-hidden">
+      
+      <!-- 1. 攻撃エリア別タップ集計 -->
+      <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-2.5">
+        <div class="flex items-center justify-between mb-2">
+          <div class="flex items-center gap-1.5">
+            <span class="text-orange-400 font-black text-sm">⚡ 相手攻撃エリア集計</span>
+            <span id="attack-total-badge" class="bg-slate-800 text-slate-300 text-[11px] font-bold px-2 py-0.5 rounded-full">計 0本</span>
+          </div>
+          <button onclick="resetAttackStats()" class="text-[11px] text-slate-400 hover:text-rose-400 bg-slate-800/80 px-2 py-0.5 rounded border border-slate-700">
+            集計リセット
+          </button>
+        </div>
+
+        <!-- 4つの大きなタップボタン（L / M / R / B） -->
+        <div class="grid grid-cols-4 gap-1.5 mb-2">
+          <button onclick="addAttack('left', 1)" class="bg-gradient-to-b from-blue-600 to-blue-700 hover:from-blue-500 hover:to-blue-600 active:scale-95 text-white rounded-xl py-2 px-1 flex flex-col items-center justify-center shadow transition">
+            <span class="text-[11px] font-bold opacity-90">レフト</span>
+            <span id="cnt-left" class="text-xl font-black leading-tight">0</span>
+            <span id="pct-left" class="text-[10px] font-bold bg-blue-950/60 px-1.5 rounded mt-0.5">0%</span>
+          </button>
+          <button onclick="addAttack('middle', 1)" class="bg-gradient-to-b from-emerald-600 to-emerald-700 hover:from-emerald-500 hover:to-emerald-600 active:scale-95 text-white rounded-xl py-2 px-1 flex flex-col items-center justify-center shadow transition">
+            <span class="text-[11px] font-bold opacity-90">ミドル</span>
+            <span id="cnt-middle" class="text-xl font-black leading-tight">0</span>
+            <span id="pct-middle" class="text-[10px] font-bold bg-emerald-950/60 px-1.5 rounded mt-0.5">0%</span>
+          </button>
+          <button onclick="addAttack('right', 1)" class="bg-gradient-to-b from-amber-600 to-amber-700 hover:from-amber-500 hover:to-amber-600 active:scale-95 text-white rounded-xl py-2 px-1 flex flex-col items-center justify-center shadow transition">
+            <span class="text-[11px] font-bold opacity-90">ライト</span>
+            <span id="cnt-right" class="text-xl font-black leading-tight">0</span>
+            <span id="pct-right" class="text-[10px] font-bold bg-amber-950/60 px-1.5 rounded mt-0.5">0%</span>
+          </button>
+          <button onclick="addAttack('back', 1)" class="bg-gradient-to-b from-purple-600 to-purple-700 hover:from-purple-500 hover:to-purple-600 active:scale-95 text-white rounded-xl py-2 px-1 flex flex-col items-center justify-center shadow transition">
+            <span class="text-[11px] font-bold opacity-90">バック</span>
+            <span id="cnt-back" class="text-xl font-black leading-tight">0</span>
+            <span id="pct-back" class="text-[10px] font-bold bg-purple-950/60 px-1.5 rounded mt-0.5">0%</span>
+          </button>
+        </div>
+
+        <!-- リアルタイム割合バーグラフ -->
+        <div class="w-full h-3 bg-slate-800 rounded-full overflow-hidden flex mb-1.5">
+          <div id="bar-left" class="bg-blue-500 h-full transition-all duration-300" style="width: 25%"></div>
+          <div id="bar-middle" class="bg-emerald-500 h-full transition-all duration-300" style="width: 25%"></div>
+          <div id="bar-right" class="bg-amber-500 h-full transition-all duration-300" style="width: 25%"></div>
+          <div id="bar-back" class="bg-purple-500 h-full transition-all duration-300" style="width: 25%"></div>
+        </div>
+
+        <!-- 誤タップ修正用 -1 ボタン行 -->
+        <div class="grid grid-cols-4 gap-1.5">
+          <button onclick="addAttack('left', -1)" class="bg-slate-800 hover:bg-slate-700 text-slate-400 text-[10px] font-bold py-0.5 rounded">-1</button>
+          <button onclick="addAttack('middle', -1)" class="bg-slate-800 hover:bg-slate-700 text-slate-400 text-[10px] font-bold py-0.5 rounded">-1</button>
+          <button onclick="addAttack('right', -1)" class="bg-slate-800 hover:bg-slate-700 text-slate-400 text-[10px] font-bold py-0.5 rounded">-1</button>
+          <button onclick="addAttack('back', -1)" class="bg-slate-800 hover:bg-slate-700 text-slate-400 text-[10px] font-bold py-0.5 rounded">-1</button>
+        </div>
+      </div>
+
+      <!-- 2. ワンタップ攻撃パターン・戦術タグ -->
+      <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-2.5">
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="text-xs font-bold text-slate-300">🏷️ 攻撃パターン（タップでカウント＆追記）</span>
+        </div>
+        <div id="pattern-tags" class="flex flex-wrap gap-1.5">
+          <!-- JSでタグボタン生成 -->
+        </div>
+      </div>
+
+      <!-- 3. 監督フリーメモ（相手の弱点・サーブ狙い目など） -->
+      <div class="flex-1 bg-slate-950/70 border border-slate-800 rounded-xl p-2.5 flex flex-col min-h-[90px]">
+        <div class="flex items-center justify-between mb-1">
+          <span class="text-xs font-bold text-amber-300">📝 戦術・狙い目メモ</span>
+          <button onclick="clearMemo()" class="text-[10px] text-slate-400 hover:text-rose-400">メモ消去</button>
+        </div>
+        <textarea id="coach-memo" oninput="saveMemo()" placeholder="例：#4がレセプション苦手、S前衛時はツー警戒、クロス強打多め..." class="flex-1 w-full bg-slate-900/90 border border-slate-700/80 rounded-lg p-2 text-xs md:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-500 resize-none leading-relaxed"></textarea>
+      </div>
+
+    </aside>
+  </main>
+
+  <!-- ==================== モーダル1：選手登録・メンバー管理 ==================== -->
+  <div id="roster-modal" class="fixed inset-0 bg-black/75 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-5 py-3.5 bg-slate-800 border-b border-slate-700 flex items-center justify-between">
+        <div>
+          <h2 class="text-lg font-black text-white">自チーム 選手登録・メンバー管理</h2>
+          <p class="text-xs text-slate-400">リベロ（L）は最大2名までベンチに自動セットされます</p>
+        </div>
+        <button onclick="closeModal('roster-modal')" class="text-slate-400 hover:text-white text-2xl font-bold px-2">&times;</button>
+      </div>
+
+      <!-- 新規登録フォーム -->
+      <form onsubmit="addPlayer(event)" class="p-4 bg-slate-950/60 border-b border-slate-800 flex flex-wrap sm:flex-nowrap gap-2 items-end">
+        <div class="w-20">
+          <label class="block text-[11px] font-bold text-slate-400 mb-1">背番号</label>
+          <input type="number" id="new-player-num" min="1" max="99" required placeholder="1" class="w-full bg-slate-800 border border-slate-600 rounded-lg px-2.5 py-2 text-white font-bold text-center focus:border-emerald-500 focus:outline-none">
+        </div>
+        <div class="flex-1 min-w-[140px]">
+          <label class="block text-[11px] font-bold text-slate-400 mb-1">選手名（またはコートネーム）</label>
+          <input type="text" id="new-player-name" required placeholder="例：田中" class="w-full bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-white font-bold focus:border-emerald-500 focus:outline-none">
+        </div>
+        <div class="w-28">
+          <label class="block text-[11px] font-bold text-slate-400 mb-1">ポジション</label>
+          <select id="new-player-pos" class="w-full bg-slate-800 border border-slate-600 rounded-lg px-2.5 py-2 text-white font-bold focus:border-emerald-500 focus:outline-none">
+            <option value="OH">OH (レフト)</option>
+            <option value="MB">MB (ミドル)</option>
+            <option value="OP">OP (ライト)</option>
+            <option value="S">S (セッター)</option>
+            <option value="L">L (リベロ)</option>
+          </select>
+        </div>
+        <button type="submit" class="bg-emerald-600 hover:bg-emerald-500 text-white font-black px-4 py-2 rounded-lg text-sm shadow shrink-0">
+          ＋ 追加
+        </button>
+      </form>
+
+      <!-- 登録済み選手一覧 -->
+      <div id="roster-list" class="p-4 overflow-y-auto flex-1 grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <!-- JSで描画 -->
+      </div>
+
+      <div class="px-5 py-3 bg-slate-800/80 border-t border-slate-700 flex justify-between items-center">
+        <button onclick="resetSampleRoster()" class="text-xs text-slate-400 hover:text-amber-300 underline">サンプルメンバーに戻す</button>
+        <button onclick="closeModal('roster-modal')" class="bg-slate-700 hover:bg-slate-600 text-white font-bold px-5 py-2 rounded-xl text-sm">閉じる</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== モーダル2：自チーム枠タップ（選手配置・リベロ交代・メンバーチェンジ） ==================== -->
+  <div id="home-slot-modal" class="fixed inset-0 bg-black/75 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-md shadow-2xl overflow-hidden">
+      <div class="px-4 py-3 bg-slate-800 border-b border-slate-700 flex items-center justify-between">
+        <h3 id="home-slot-title" class="font-black text-base text-white">ポジション操作</h3>
+        <button onclick="closeModal('home-slot-modal')" class="text-slate-400 hover:text-white text-2xl font-bold px-1">&times;</button>
+      </div>
+      <div id="home-slot-body" class="p-4 space-y-4 max-h-[75vh] overflow-y-auto">
+        <!-- JSで動的生成 -->
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== モーダル3：相手チーム枠タップ（背番号テンキー＆エース設定） ==================== -->
+  <div id="away-slot-modal" class="fixed inset-0 bg-black/75 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-xs shadow-2xl overflow-hidden">
+      <div class="px-4 py-3 bg-slate-800 border-b border-slate-700 flex items-center justify-between">
+        <h3 id="away-slot-title" class="font-black text-base text-orange-300">相手選手入力</h3>
+        <button onclick="closeModal('away-slot-modal')" class="text-slate-400 hover:text-white text-2xl font-bold px-1">&times;</button>
+      </div>
+      <div class="p-4 space-y-3">
+        <div class="flex items-center justify-between bg-slate-950 p-2.5 rounded-xl border border-slate-800">
+          <span class="text-xs text-slate-400 font-bold">背番号</span>
+          <span id="away-num-display" class="text-2xl font-black text-white tracking-wider">--</span>
+          <button id="away-ace-toggle" onclick="toggleAwayAceTemp()" class="px-2.5 py-1 rounded-lg text-xs font-black border transition">
+            ★ エース
+          </button>
+        </div>
+        <!-- テンキー -->
+        <div class="grid grid-cols-3 gap-1.5">
+          <button onclick="appendAwayDigit('1')" class="bg-slate-800 hover:bg-slate-700 active:bg-slate-600 py-3 rounded-xl font-black text-lg">1</button>
+          <button onclick="appendAwayDigit('2')" class="bg-slate-800 hover:bg-slate-700 active:bg-slate-600 py-3 rounded-xl font-black text-lg">2</button>
+          <button onclick="appendAwayDigit('3')" class="bg-slate-800 hover:bg-slate-700 active:bg-slate-600 py-3 rounded-xl font-black text-lg">3</button>
+          <button onclick="appendAwayDigit('4')" class="bg-slate-800 hover:bg-slate-700 active:bg-slate-600 py-3 rounded-xl font-black text-lg">4</button>
+          <button onclick="appendAwayDigit('5')" class="bg-slate-800 hover:bg-slate-700 active:bg-slate-600 py-3 rounded-xl font-black text-lg">5</button>
+          <button onclick="appendAwayDigit('6')" class="bg-slate-800 hover:bg-slate-700 active:bg-slate-600 py-3 rounded-xl font-black text-lg">6</button>
+          <button onclick="appendAwayDigit('7')" class="bg-slate-800 hover:bg-slate-700 active:bg-slate-600 py-3 rounded-xl font-black text-lg">7</button>
+          <button onclick="appendAwayDigit('8')" class="bg-slate-800 hover:bg-slate-700 active:bg-slate-600 py-3 rounded-xl font-black text-lg">8</button>
+          <button onclick="appendAwayDigit('9')" class="bg-slate-800 hover:bg-slate-700 active:bg-slate-600 py-3 rounded-xl font-black text-lg">9</button>
+          <button onclick="clearAwayDigit()" class="bg-rose-950/80 hover:bg-rose-900 text-rose-300 py-3 rounded-xl font-bold text-sm">クリア</button>
+          <button onclick="appendAwayDigit('0')" class="bg-slate-800 hover:bg-slate-700 active:bg-slate-600 py-3 rounded-xl font-black text-lg">0</button>
+          <button onclick="saveAwaySlot()" class="bg-orange-600 hover:bg-orange-500 text-white py-3 rounded-xl font-black text-sm">決定</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== モーダル4：次セット移行確認 ==================== -->
+  <div id="nextset-modal" class="fixed inset-0 bg-black/75 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-sm p-5 shadow-2xl space-y-4">
+      <h3 class="text-lg font-black text-white">次のセットへ進みますか？</h3>
+      <p class="text-xs text-slate-300 leading-relaxed">
+        両チームの<span class="text-amber-300 font-bold">タイムアウト残数（2回）</span>をリセットします。必要に応じて相手攻撃集計もリセットできます。
+      </p>
+      <label class="flex items-center gap-2 bg-slate-950 p-3 rounded-xl border border-slate-800 cursor-pointer">
+        <input type="checkbox" id="reset-attack-on-nextset" checked class="w-4 h-4 accent-indigo-500">
+        <span class="text-xs font-bold text-slate-200">相手攻撃エリア集計＆タグカウントも0に戻す</span>
+      </label>
+      <div class="flex gap-2 pt-1">
+        <button onclick="closeModal('nextset-modal')" class="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold py-2.5 rounded-xl text-sm">キャンセル</button>
+        <button onclick="confirmNextSet()" class="flex-1 bg-indigo-600 hover:bg-indigo-500 text-white font-black py-2.5 rounded-xl text-sm">リセットして開始</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== モーダル5：使い方ガイド ==================== -->
+  <div id="help-modal" class="fixed inset-0 bg-black/75 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-lg p-5 shadow-2xl space-y-3">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+        <h3 class="text-lg font-black text-amber-400">📖 コートサイド操作ガイド</h3>
+        <button onclick="closeModal('help-modal')" class="text-slate-400 hover:text-white text-2xl font-bold">&times;</button>
+      </div>
+      <ul class="text-xs text-slate-300 space-y-2.5 leading-relaxed">
+        <li><strong class="text-emerald-400">1. メンバー登録：</strong> 上部の「選手登録・メンバー管理」から背番号・名前・ポジションを登録します。「L（リベロ）」登録した選手は最大2名まで下部ベンチに表示されます。</li>
+        <li><strong class="text-emerald-400">2. ローテーション回転：</strong> 「↻ ローテ回す」ボタン1タップで時計回り（1→6→5→4→3→2→1）に移動します。</li>
+        <li><strong class="text-amber-400">3. リベロ交代（2名対応）：</strong> 後衛（5・6・1番）の選手枠をタップすると、待機中のL1 / L2とワンタップ交代できます。ローテを回してリベロが前衛（4番）に上がると赤く点滅し、元の選手へ即戻しできます。</li>
+        <li><strong class="text-orange-400">4. 相手ローテ＆背番号：</strong> 右側コートの枠をタップするとテンキーで相手の背番号と「★エース」マークを素早く登録できます。</li>
+        <li><strong class="text-blue-400">5. 相手攻撃分析＆メモ：</strong> 画面右の「レフト・ミドル・ライト・バック」をタップするだけで割合バーが自動計算されます。攻撃パターンタグもワンタップで集計・メモ追記が可能です。</li>
+      </ul>
+      <div class="pt-2 text-right">
+        <button onclick="closeModal('help-modal')" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-5 py-2 rounded-xl text-sm">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- トースト通知 -->
+  <div id="toast" class="fixed bottom-4 left-1/2 -translate-x-1/2 bg-slate-800 text-white border border-slate-600 px-4 py-2 rounded-full text-xs font-bold shadow-xl opacity-0 pointer-events-none transition-opacity duration-200 z-50"></div>
+
+  <script>
+    // ==================== データ構造と初期状態 ====================
+    const STORAGE_KEY = 'volley_tactics_pro_v1';
+
+    const DEFAULT_PATTERNS = [
+      { id: 'quick_a', label: 'Aクイック', count: 0 },
+      { id: 'quick_b', label: 'B/Cクイック', count: 0 },
+      { id: 'pipe', label: 'パイプ(B中央)', count: 0 },
+      { id: 'time_lag', label: '時間差', count: 0 },
+      { id: 'feint', label: 'フェイント多', count: 0 },
+      { id: 'two_attack', label: 'ツーアタック', count: 0 },
+      { id: 'block_out', label: 'ブロックアウト狙', count: 0 },
+      { id: 'cross', label: 'クロス強打', count: 0 }
+    ];
+
+    const SAMPLE_ROSTER = [
+      { id: 'p1', num: 1, name: '佐藤', pos: 'S' },
+      { id: 'p2', num: 2, name: '鈴木', pos: 'OH' },
+      { id: 'p3', num: 3, name: '高橋', pos: 'MB' },
+      { id: 'p4', num: 4, name: '田中', pos: 'OP' },
+      { id: 'p5', num: 5, name: '伊藤', pos: 'OH' },
+      { id: 'p6', num: 6, name: '渡辺', pos: 'MB' },
+      { id: 'p7', num: 7, name: '山本', pos: 'OH' },
+      { id: 'p8', num: 8, name: '中村', pos: 'S' },
+      { id: 'p11', num: 11, name: '小林', pos: 'L' },
+      { id: 'p12', num: 12, name: '加藤', pos: 'L' }
+    ];
+
+    // ポジション番号定義（バレーボール国際基準）
+    // 前衛：4(レフト), 3(センター), 2(ライト)
+    // 後衛：5(レフト), 6(センター), 1(ライト/サーバー)
+    let state = {
+      roster: [...SAMPLE_ROSTER],
+      // 自チームコートスロット: キーは '1','2','3','4','5','6'
+      // 値: { playerId: 'p1', replacedByLiberoId: null }
+      homeSlots: {
+        '1': { playerId: 'p1', replacedByLiberoId: null },
+        '2': { playerId: 'p2', replacedByLiberoId: null },
+        '3': { playerId: 'p3', replacedByLiberoId: null },
+        '4': { playerId: 'p4', replacedByLiberoId: null },
+        '5': { playerId: 'p5', replacedByLiberoId: null },
+        '6': { playerId: 'p6', replacedByLiberoId: null }
+      },
+      // 相手チームコートスロット: { num: '4', isAce: false }
+      awaySlots: {
+        '1': { num: '1', isAce: false },
+        '2': { num: '4', isAce: true },
+        '3': { num: '7', isAce: false },
+        '4': { num: '10', isAce: true },
+        '5': { num: '2', isAce: false },
+        '6': { num: '5', isAce: false }
+      },
+      awayRotStep: 1, // 1〜6
+      timeouts: { home: 2, away: 2 },
+      sets: { home: 0, away: 0 },
+      attacks: { left: 0, middle: 0, right: 0, back: 0 },
+      patterns: JSON.parse(JSON.stringify(DEFAULT_PATTERNS)),
+      memo: '',
+      swappedSides: false
+    };
+
+    // 一時編集用変数
+    let editingAwayPos = null;
+    let tempAwayNum = '';
+    let tempAwayAce = false;
+
+    // ==================== 初期化＆保存 ====================
+    function loadState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          state = { ...state, ...parsed };
+          if (!state.patterns || state.patterns.length === 0) {
+            state.patterns = JSON.parse(JSON.stringify(DEFAULT_PATTERNS));
+          }
+        }
+      } catch (e) {
+        console.error('Failed to load state:', e);
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.error('Failed to save state:', e);
+      }
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('opacity-0');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        el.classList.add('opacity-0');
+      }, 1800);
+    }
+
+    // ==================== 描画関数群 ====================
+    function renderAll() {
+      renderHeaderStats();
+      renderHomeCourt();
+      renderLiberoBench();
+      renderAwayCourt();
+      renderAttackStats();
+      renderPatternTags();
+      document.getElementById('coach-memo').value = state.memo || '';
+      applyCourtSides();
+    }
+
+    function renderHeaderStats() {
+      document.getElementById('home-sets').textContent = state.sets.home;
+      document.getElementById('away-sets').textContent = state.sets.away;
+
+      const renderDots = (containerId, remaining, activeColor) => {
+        const el = document.getElementById(containerId);
+        el.innerHTML = '';
+        for (let i = 1; i <= 2; i++) {
+          const isAvail = i <= remaining;
+          const dot = document.createElement('span');
+          dot.className = `w-4 h-4 rounded-full border transition ${
+            isAvail
+              ? `${activeColor} border-white/60 shadow`
+              : 'bg-slate-800 border-slate-600 opacity-40'
+          }`;
+          el.appendChild(dot);
+        }
+      };
+      renderDots('home-to-dots', state.timeouts.home, 'bg-emerald-400');
+      renderDots('away-to-dots', state.timeouts.away, 'bg-orange-400');
+    }
+
+    function getPlayerById(id) {
+      return state.roster.find(p => p.id === id) || null;
+    }
+
+    function getLiberos() {
+      return state.roster.filter(p => p.pos === 'L').slice(0, 2);
+    }
+
+    // 自チームコート描画
+    function renderHomeCourt() {
+      const grid = document.getElementById('home-court-grid');
+      grid.innerHTML = '';
+
+      // グリッド順（左列=後衛5,6,1 / 右列=前衛4,3,2）
+      // ※左右反転時は前衛・後衛の列を入れ替える
+      const order = state.swappedSides
+        ? ['2', '1', '3', '6', '4', '5'] // 右コート配置時：左列が前衛(2,3,4), 右列が後衛(1,6,5)
+        : ['5', '4', '6', '3', '1', '2']; // 左コート配置時：左列が後衛(5,6,1), 右列が前衛(4,3,2)
+
+      // セッター位置表示（S1〜S6）
+      let setterPos = '-';
+      for (const pos of ['1', '2', '3', '4', '5', '6']) {
+        const p = getPlayerById(state.homeSlots[pos]?.playerId);
+        if (p && p.pos === 'S') {
+          setterPos = 'S' + pos;
+          break;
+        }
+      }
+      document.getElementById('home-setter-pos').textContent = setterPos;
+
+      order.forEach(pos => {
+        const slot = state.homeSlots[pos] || { playerId: null, replacedByLiberoId: null };
+        const basePlayer = getPlayerById(slot.playerId);
+        const liberoPlayer = slot.replacedByLiberoId ? getPlayerById(slot.replacedByLiberoId) : null;
+        const isFront = ['4', '3', '2'].includes(pos);
+        const isLiberoInFront = Boolean(liberoPlayer && isFront);
+
+        const card = document.createElement('div');
+        card.onclick = () => openHomeSlotModal(pos);
+
+        let bgClass = 'bg-slate-900/90 hover:bg-slate-800 border-slate-700/80';
+        if (liberoPlayer) {
+          bgClass = isLiberoInFront
+            ? 'bg-rose-950/95 border-2 border-red-500 libero-front-warning'
+            : 'bg-amber-950/90 hover:bg-amber-900/90 border-2 border-amber-400';
+        } else if (basePlayer?.pos === 'S') {
+          bgClass = 'bg-sky-950/90 hover:bg-sky-900/90 border-sky-400/70';
+        }
+
+        card.className = `player-card relative rounded-xl border p-1.5 flex flex-col justify-between cursor-pointer shadow-md ${bgClass}`;
+
+        const posBadgeColor = pos === '1'
+          ? 'bg-emerald-500 text-slate-950'
+          : (isFront ? 'bg-white/20 text-white' : 'bg-black/40 text-slate-300');
+
+        if (liberoPlayer) {
+          // リベロ出場中カード
+          card.innerHTML = `
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-black px-1.5 py-0.2 rounded ${posBadgeColor}">${pos === '1' ? '1(S)' : pos}</span>
+              <span class="text-[10px] font-black px-1.5 rounded bg-amber-400 text-slate-950">LIBERO</span>
+            </div>
+            <div class="text-center my-auto">
+              <div class="text-xl md:text-2xl font-black text-amber-300 leading-none">#${liberoPlayer.num}</div>
+              <div class="text-xs font-bold text-white truncate mt-0.5">${liberoPlayer.name}</div>
+            </div>
+            <div class="flex items-center justify-between text-[10px] border-t border-white/10 pt-0.5">
+              <span class="text-slate-300 truncate">元: #${basePlayer ? basePlayer.num + ' ' + basePlayer.name : '-'}</span>
+              ${isLiberoInFront ? '<span class="text-red-400 font-black">前衛警告!</span>' : '<span class="text-amber-300 font-bold">交代中</span>'}
+            </div>
+          `;
+        } else if (basePlayer) {
+          // 通常選手カード
+          const posTagColors = {
+            'S': 'bg-sky-500/30 text-sky-300',
+            'OH': 'bg-emerald-500/30 text-emerald-300',
+            'MB': 'bg-purple-500/30 text-purple-300',
+            'OP': 'bg-orange-500/30 text-orange-300',
+            'L': 'bg-amber-500/30 text-amber-300'
+          };
+          card.innerHTML = `
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-black px-1.5 py-0.2 rounded ${posBadgeColor}">${pos === '1' ? '1(S)' : pos}</span>
+              <span class="text-[10px] font-black px-1.5 rounded ${posTagColors[basePlayer.pos] || 'bg-slate-700 text-slate-200'}">${basePlayer.pos}</span>
+            </div>
+            <div class="text-center my-auto">
+              <div class="text-xl md:text-2xl font-black text-white leading-none">#${basePlayer.num}</div>
+              <div class="text-xs md:text-sm font-bold text-slate-200 truncate mt-0.5">${basePlayer.name}</div>
+            </div>
+            <div class="h-2"></div>
+          `;
+        } else {
+          // 空枠
+          card.innerHTML = `
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-black px-1.5 rounded ${posBadgeColor}">${pos}</span>
+            </div>
+            <div class="text-center my-auto text-slate-500 text-xs font-bold">＋ 選手配置</div>
+            <div class="h-2"></div>
+          `;
+        }
+
+        grid.appendChild(card);
+      });
+    }
+
+    // リベロベンチ描画（最大2名）
+    function renderLiberoBench() {
+      const bench = document.getElementById('libero-bench');
+      bench.innerHTML = '';
+      const liberos = getLiberos();
+
+      if (liberos.length === 0) {
+        bench.innerHTML = `<button onclick="openRosterModal()" class="text-[11px] text-amber-400 underline font-bold">＋ リベロ(L)を登録</button>`;
+        return;
+      }
+
+      liberos.forEach((lib, idx) => {
+        // コートに出ているかチェック
+        let onCourtPos = null;
+        for (const pos of ['1', '2', '3', '4', '5', '6']) {
+          if (state.homeSlots[pos]?.replacedByLiberoId === lib.id) {
+            onCourtPos = pos;
+            break;
+          }
+        }
+
+        const badge = document.createElement('div');
+        badge.className = `px-2.5 py-1 rounded-lg border text-xs font-bold flex items-center gap-1.5 ${
+          onCourtPos
+            ? 'bg-amber-500/20 border-amber-400 text-amber-200'
+            : 'bg-slate-800 border-slate-700 text-slate-300'
+        }`;
+        badge.innerHTML = `
+          <span class="text-[10px] font-black bg-amber-500 text-slate-950 px-1 rounded">L${idx + 1}</span>
+          <span>#${lib.num} ${lib.name}</span>
+          <span class="text-[10px] ${onCourtPos ? 'text-emerald-400 font-black' : 'text-slate-500'}">
+            ${onCourtPos ? `(${onCourtPos}番出場)` : '(待機)'}
+          </span>
+        `;
+        bench.appendChild(badge);
+      });
+    }
+
+    // 相手チームコート描画
+    function renderAwayCourt() {
+      const grid = document.getElementById('away-court-grid');
+      grid.innerHTML = '';
+      document.getElementById('away-rot-label').textContent = 'R' + state.awayRotStep;
+
+      // 相手コートの並び（通常：左列=前衛2,3,4 / 右列=後衛1,6,5）
+      const order = state.swappedSides
+        ? ['5', '4', '6', '3', '1', '2']
+        : ['2', '1', '3', '6', '4', '5'];
+
+      order.forEach(pos => {
+        const slot = state.awaySlots[pos] || { num: '', isAce: false };
+        const isFront = ['4', '3', '2'].includes(pos);
+
+        const card = document.createElement('div');
+        card.onclick = () => openAwaySlotModal(pos);
+        card.className = `player-card rounded-xl border p-1.5 flex flex-col justify-between cursor-pointer shadow-md ${
+          slot.isAce
+            ? 'bg-amber-950/90 hover:bg-amber-900 border-2 border-amber-400'
+            : 'bg-slate-900/90 hover:bg-slate-800 border-slate-700/80'
+        }`;
+
+        const posBadgeColor = pos === '1'
+          ? 'bg-orange-500 text-slate-950'
+          : (isFront ? 'bg-white/20 text-white' : 'bg-black/40 text-slate-300');
+
+        card.innerHTML = `
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] font-black px-1.5 rounded ${posBadgeColor}">${pos === '1' ? '1(S)' : pos}</span>
+            ${slot.isAce ? '<span class="text-[10px] font-black bg-amber-400 text-slate-950 px-1.5 rounded">★エース</span>' : ''}
+          </div>
+          <div class="text-center my-auto">
+            <div class="text-2xl md:text-3xl font-black ${slot.num ? 'text-white' : 'text-slate-600'} leading-none">
+              ${slot.num ? '#' + slot.num : '--'}
+            </div>
+          </div>
+          <div class="text-center text-[9px] text-slate-400">${isFront ? '前衛' : '後衛'}</div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    // 攻撃エリア統計描画
+    function renderAttackStats() {
+      const { left, middle, right, back } = state.attacks;
+      const total = left + middle + right + back;
+
+      document.getElementById('attack-total-badge').textContent = `計 ${total}本`;
+      document.getElementById('cnt-left').textContent = left;
+      document.getElementById('cnt-middle').textContent = middle;
+      document.getElementById('cnt-right').textContent = right;
+      document.getElementById('cnt-back').textContent = back;
+
+      const calcPct = (val) => total === 0 ? 0 : Math.round((val / total) * 100);
+      const pL = calcPct(left);
+      const pM = calcPct(middle);
+      const pR = calcPct(right);
+      const pB = calcPct(back);
+
+      document.getElementById('pct-left').textContent = `${pL}%`;
+      document.getElementById('pct-middle').textContent = `${pM}%`;
+      document.getElementById('pct-right').textContent = `${pR}%`;
+      document.getElementById('pct-back').textContent = `${pB}%`;
+
+      if (total === 0) {
+        document.getElementById('bar-left').style.width = '25%';
+        document.getElementById('bar-middle').style.width = '25%';
+        document.getElementById('bar-right').style.width = '25%';
+        document.getElementById('bar-back').style.width = '25%';
+      } else {
+        document.getElementById('bar-left').style.width = `${pL}%`;
+        document.getElementById('bar-middle').style.width = `${pM}%`;
+        document.getElementById('bar-right').style.width = `${pR}%`;
+        document.getElementById('bar-back').style.width = `${pB}%`;
+      }
+    }
+
+    // 攻撃パターンタグ描画
+    function renderPatternTags() {
+      const container = document.getElementById('pattern-tags');
+      container.innerHTML = '';
+      state.patterns.forEach(pat => {
+        const btn = document.createElement('button');
+        btn.onclick = () => triggerPatternTag(pat.id);
+        btn.className = `px-2.5 py-1.5 rounded-lg text-xs font-bold border transition active:scale-95 flex items-center gap-1.5 ${
+          pat.count > 0
+            ? 'bg-orange-500/20 border-orange-400/70 text-orange-200'
+            : 'bg-slate-800 hover:bg-slate-700 border-slate-700 text-slate-300'
+        }`;
+        btn.innerHTML = `
+          <span>${pat.label}</span>
+          ${pat.count > 0 ? `<span class="bg-orange-500 text-slate-950 text-[10px] font-black px-1.5 rounded-full">${pat.count}</span>` : ''}
+        `;
+        container.appendChild(btn);
+      });
+    }
+
+    // ==================== ローテーション回転処理 ====================
+    // 時計回り（dir = 1）：1→6→5→4→3→2→1
+    // 反時計回り（dir = -1）：1→2→3→4→5→6→1
+    function rotateTeam(team, dir) {
+      const slotsKey = team === 'home' ? 'homeSlots' : 'awaySlots';
+      const oldSlots = state[slotsKey];
+      const newSlots = {};
+
+      if (dir === 1) {
+        // 時計回り：2番にいた人が1番（サーブ位置）へ移動
+        newSlots['1'] = { ...oldSlots['2'] };
+        newSlots['6'] = { ...oldSlots['1'] };
+        newSlots['5'] = { ...oldSlots['6'] };
+        newSlots['4'] = { ...oldSlots['5'] };
+        newSlots['3'] = { ...oldSlots['4'] };
+        newSlots['2'] = { ...oldSlots['3'] };
+      } else {
+        // 1つ戻す（反時計回り）
+        newSlots['2'] = { ...oldSlots['1'] };
+        newSlots['1'] = { ...oldSlots['6'] };
+        newSlots['6'] = { ...oldSlots['5'] };
+        newSlots['5'] = { ...oldSlots['4'] };
+        newSlots['4'] = { ...oldSlots['3'] };
+        newSlots['3'] = { ...oldSlots['2'] };
+      }
+
+      state[slotsKey] = newSlots;
+
+      if (team === 'away') {
+        state.awayRotStep = ((state.awayRotStep - 1 + dir + 6) % 6) + 1;
+      } else {
+        // リベロが前衛（4番）に上がったかチェック
+        if (newSlots['4']?.replacedByLiberoId) {
+          showToast('⚠️ リベロが前衛(4番)に上がりました！枠タップで交代戻し');
+        }
+      }
+
+      saveState();
+      renderAll();
+    }
+
+    // ==================== 自チーム枠タップ操作モーダル ====================
+    function openHomeSlotModal(pos) {
+      const slot = state.homeSlots[pos] || { playerId: null, replacedByLiberoId: null };
+      const basePlayer = getPlayerById(slot.playerId);
+      const liberoPlayer = slot.replacedByLiberoId ? getPlayerById(slot.replacedByLiberoId) : null;
+      const isBackRow = ['5', '6', '1'].includes(pos);
+      const liberos = getLiberos();
+
+      document.getElementById('home-slot-title').textContent = `ポジション ${pos}番（${isBackRow ? '後衛' : '前衛'}）の操作`;
+      const body = document.getElementById('home-slot-body');
+      body.innerHTML = '';
+
+      // 1. リベロ交代セクション
+      const liberoSection = document.createElement('div');
+      liberoSection.className = 'bg-slate-950/80 border border-amber-500/30 rounded-xl p-3 space-y-2';
+      liberoSection.innerHTML = `<div class="text-xs font-black text-amber-400">🔄 リベロ交代（最大2名対応）</div>`;
+
+      if (liberoPlayer) {
+        // 現在リベロ出場中 -> 元の選手に戻すボタン
+        const returnBtn = document.createElement('button');
+        returnBtn.onclick = () => {
+          state.homeSlots[pos].replacedByLiberoId = null;
+          saveState();
+          renderAll();
+          closeModal('home-slot-modal');
+          showToast(`#${liberoPlayer.num} → #${basePlayer?.num} に戻しました`);
+        };
+        returnBtn.className = 'w-full bg-rose-600 hover:bg-rose-500 text-white font-black py-2.5 px-3 rounded-xl text-sm shadow flex items-center justify-center gap-2';
+        returnBtn.innerHTML = `<span>↩ 元の選手（#${basePlayer ? basePlayer.num + ' ' + basePlayer.name : ''}）に戻す</span>`;
+        liberoSection.appendChild(returnBtn);
+      }
+
+      if (isBackRow) {
+        if (liberos.length === 0) {
+          liberoSection.innerHTML += `<p class="text-xs text-slate-400">※リベロが未登録です。「選手登録」からポジション「L」を追加してください。</p>`;
+        } else {
+          const btnGrid = document.createElement('div');
+          btnGrid.className = 'grid grid-cols-2 gap-2';
+          liberos.forEach((lib, idx) => {
+            // 他のポジションに既に出ているか確認
+            const alreadyInPos = Object.keys(state.homeSlots).find(k => state.homeSlots[k]?.replacedByLiberoId === lib.id);
+            const isCurrent = slot.replacedByLiberoId === lib.id;
+
+            const btn = document.createElement('button');
+            btn.disabled = isCurrent || Boolean(alreadyInPos);
+            btn.onclick = () => {
+              state.homeSlots[pos].replacedByLiberoId = lib.id;
+              saveState();
+              renderAll();
+              closeModal('home-slot-modal');
+              showToast(`リベロ #${lib.num} ${lib.name} と交代しました`);
+            };
+            btn.className = `py-2.5 px-3 rounded-xl font-bold text-xs border text-left transition ${
+              isCurrent || alreadyInPos
+                ? 'bg-slate-800/50 border-slate-700 text-slate-500 cursor-not-allowed'
+                : 'bg-amber-500/20 hover:bg-amber-500/30 border-amber-400 text-amber-200'
+            }`;
+            btn.innerHTML = `
+              <div class="font-black text-sm">L${idx + 1}: #${lib.num} ${lib.name}</div>
+              <div class="text-[10px] opacity-80">${alreadyInPos ? `${alreadyInPos}番に出場中` : 'タップでIN'}</div>
+            `;
+            btnGrid.appendChild(btn);
+          });
+          liberoSection.appendChild(btnGrid);
+        }
+      } else if (!liberoPlayer) {
+        liberoSection.innerHTML += `<p class="text-[11px] text-slate-400">※リベロは後衛（5・6・1番）のみ交代できます。</p>`;
+      }
+      body.appendChild(liberoSection);
+
+      // 2. 通常メンバー配置・メンバーチェンジ（ピンチサーバー・2枚替え等）
+      const memberSection = document.createElement('div');
+      memberSection.className = 'space-y-2';
+      memberSection.innerHTML = `<div class="text-xs font-black text-emerald-400">👥 メンバー配置・選手交代（ピンチサーバー等）</div>`;
+
+      // コート上に出ている通常選手ID一覧
+      const activePlayerIds = Object.values(state.homeSlots).map(s => s.playerId);
+      const nonLiberos = state.roster.filter(p => p.pos !== 'L');
+
+      const listGrid = document.createElement('div');
+      listGrid.className = 'grid grid-cols-2 gap-1.5';
+
+      nonLiberos.forEach(player => {
+        const isHere = slot.playerId === player.id;
+        const otherPos = Object.keys(state.homeSlots).find(k => k !== pos && state.homeSlots[k]?.playerId === player.id);
+
+        const pBtn = document.createElement('button');
+        pBtn.onclick = () => {
+          if (otherPos) {
+            // 既にコート内にいる選手を選んだ場合はポジション入れ替え
+            const temp = state.homeSlots[pos].playerId;
+            state.homeSlots[pos].playerId = player.id;
+            state.homeSlots[otherPos].playerId = temp;
+            showToast(`${pos}番と${otherPos}番の配置を入れ替えました`);
+          } else {
+            // ベンチ選手と交代
+            state.homeSlots[pos].playerId = player.id;
+            state.homeSlots[pos].replacedByLiberoId = null;
+            showToast(`#${player.num} ${player.name} を${pos}番に配置しました`);
+          }
+          saveState();
+          renderAll();
+          closeModal('home-slot-modal');
+        };
+
+        pBtn.className = `p-2 rounded-xl border text-left flex items-center justify-between transition ${
+          isHere
+            ? 'bg-emerald-600/30 border-emerald-400 text-white'
+            : otherPos
+              ? 'bg-slate-800/60 border-slate-700 text-slate-300 hover:bg-slate-800'
+              : 'bg-slate-800 hover:bg-slate-700 border-slate-600 text-white'
+        }`;
+
+        pBtn.innerHTML = `
+          <div>
+            <span class="font-black text-sm">#${player.num}</span>
+            <span class="font-bold text-xs ml-1">${player.name}</span>
+          </div>
+          <span class="text-[10px] px-1.5 py-0.5 rounded font-bold ${
+            isHere ? 'bg-emerald-500 text-slate-950' : otherPos ? 'bg-slate-700 text-slate-400' : 'bg-indigo-500/30 text-indigo-300'
+          }">
+            ${isHere ? '配置中' : otherPos ? `${otherPos}番と入替` : player.pos}
+          </span>
+        `;
+        listGrid.appendChild(pBtn);
+      });
+
+      memberSection.appendChild(listGrid);
+      body.appendChild(memberSection);
+
+      openModal('home-slot-modal');
+    }
+
+    // ==================== 相手チーム枠テンキーモーダル ====================
+    function openAwaySlotModal(pos) {
+      editingAwayPos = pos;
+      const slot = state.awaySlots[pos] || { num: '', isAce: false };
+      tempAwayNum = slot.num || '';
+      tempAwayAce = Boolean(slot.isAce);
+
+      document.getElementById('away-slot-title').textContent = `相手 ポジション ${pos}番 入力`;
+      updateAwayModalDisplay();
+      openModal('away-slot-modal');
+    }
+
+    function updateAwayModalDisplay() {
+      document.getElementById('away-num-display').textContent = tempAwayNum ? '#' + tempAwayNum : '--';
+      const aceBtn = document.getElementById('away-ace-toggle');
+      if (tempAwayAce) {
+        aceBtn.className = 'px-2.5 py-1 rounded-lg text-xs font-black border bg-amber-400 text-slate-950 border-amber-300 shadow';
+      } else {
+        aceBtn.className = 'px-2.5 py-1 rounded-lg text-xs font-black border bg-slate-800 text-slate-400 border-slate-700';
+      }
+    }
+
+    function appendAwayDigit(d) {
+      if (tempAwayNum.length >= 2) tempAwayNum = d;
+      else tempAwayNum += d;
+      updateAwayModalDisplay();
+    }
+
+    function clearAwayDigit() {
+      tempAwayNum = '';
+      tempAwayAce = false;
+      updateAwayModalDisplay();
+    }
+
+    function toggleAwayAceTemp() {
+      tempAwayAce = !tempAwayAce;
+      updateAwayModalDisplay();
+    }
+
+    function saveAwaySlot() {
+      if (editingAwayPos) {
+        state.awaySlots[editingAwayPos] = {
+          num: tempAwayNum,
+          isAce: tempAwayAce
+        };
+        saveState();
+        renderAwayCourt();
+      }
+      closeModal('away-slot-modal');
+    }
+
+    function resetAwayNumbers() {
+      for (const pos of ['1', '2', '3', '4', '5', '6']) {
+        state.awaySlots[pos] = { num: '', isAce: false };
+      }
+      saveState();
+      renderAwayCourt();
+      showToast('相手コートの背番号をクリアしました');
+    }
+
+    // ==================== 攻撃集計・パターン・メモ操作 ====================
+    function addAttack(area, delta) {
+      state.attacks[area] = Math.max(0, (state.attacks[area] || 0) + delta);
+      saveState();
+      renderAttackStats();
+    }
+
+    function resetAttackStats() {
+      state.attacks = { left: 0, middle: 0, right: 0, back: 0 };
+      state.patterns.forEach(p => p.count = 0);
+      saveState();
+      renderAttackStats();
+      renderPatternTags();
+      showToast('攻撃集計をリセットしました');
+    }
+
+    function triggerPatternTag(id) {
+      const pat = state.patterns.find(p => p.id === id);
+      if (!pat) return;
+      pat.count += 1;
+
+      // 初回または必要に応じてメモ欄にも簡潔に追記
+      const memoEl = document.getElementById('coach-memo');
+      const tagText = `[${pat.label}]`;
+      if (!memoEl.value.includes(tagText)) {
+        memoEl.value = memoEl.value ? `${memoEl.value} ${tagText}` : tagText;
+        state.memo = memoEl.value;
+      }
+
+      saveState();
+      renderPatternTags();
+    }
+
+    function saveMemo() {
+      state.memo = document.getElementById('coach-memo').value;
+      saveState();
+    }
+
+    function clearMemo() {
+      document.getElementById('coach-memo').value = '';
+      state.memo = '';
+      saveState();
+      showToast('メモを消去しました');
+    }
+
+    // ==================== タイムアウト・セット・コート反転 ====================
+    function toggleTimeout(team) {
+      // 2 -> 1 -> 0 -> 2 の循環
+      state.timeouts[team] = state.timeouts[team] > 0 ? state.timeouts[team] - 1 : 2;
+      saveState();
+      renderHeaderStats();
+      showToast(`${team === 'home' ? '自チーム' : '相手チーム'} タイムアウト残り ${state.timeouts[team]}回`);
+    }
+
+    function changeSet(team, delta) {
+      state.sets[team] = Math.max(0, Math.min(5, state.sets[team] + delta));
+      saveState();
+      renderHeaderStats();
+    }
+
+    function swapCourtSides() {
+      state.swappedSides = !state.swappedSides;
+      saveState();
+      renderAll();
+      showToast('左右のコート配置を反転しました');
+    }
+
+    function applyCourtSides() {
+      const wrapper = document.getElementById('courts-wrapper');
+      const homePanel = document.getElementById('home-panel');
+      const awayPanel = document.getElementById('away-panel');
+      const net = wrapper.children[1];
+
+      if (state.swappedSides) {
+        wrapper.appendChild(awayPanel);
+        wrapper.appendChild(net);
+        wrapper.appendChild(homePanel);
+      } else {
+        wrapper.appendChild(homePanel);
+        wrapper.appendChild(net);
+        wrapper.appendChild(awayPanel);
+      }
+    }
+
+    function openNextSetModal() {
+      openModal('nextset-modal');
+    }
+
+    function confirmNextSet() {
+      state.timeouts = { home: 2, away: 2 };
+      if (document.getElementById('reset-attack-on-nextset').checked) {
+        state.attacks = { left: 0, middle: 0, right: 0, back: 0 };
+        state.patterns.forEach(p => p.count = 0);
+      }
+      saveState();
+      renderAll();
+      closeModal('nextset-modal');
+      showToast('次セット用にタイムアウト等をリセットしました');
+    }
+
+    // ==================== 選手登録・メンバー管理モーダル ====================
+    function openRosterModal() {
+      renderRosterList();
+      openModal('roster-modal');
+    }
+
+    function renderRosterList() {
+      const list = document.getElementById('roster-list');
+      list.innerHTML = '';
+
+      const sorted = [...state.roster].sort((a, b) => a.num - b.num);
+      sorted.forEach(player => {
+        const item = document.createElement('div');
+        item.className = 'bg-slate-800/90 border border-slate-700 rounded-xl px-3 py-2 flex items-center justify-between';
+        item.innerHTML = `
+          <div class="flex items-center gap-2.5">
+            <span class="w-8 h-8 rounded-lg bg-slate-950 text-white font-black text-sm flex items-center justify-center border border-slate-700">#${player.num}</span>
+            <div>
+              <div class="font-bold text-sm text-white">${player.name}</div>
+              <div class="text-[11px] font-bold ${player.pos === 'L' ? 'text-amber-400' : 'text-emerald-400'}">${player.pos}</div>
+            </div>
+          </div>
+          <button onclick="deletePlayer('${player.id}')" class="text-slate-400 hover:text-rose-400 px-2 py-1 text-xs font-bold">削除</button>
+        `;
+        list.appendChild(item);
+      });
+    }
+
+    function addPlayer(e) {
+      e.preventDefault();
+      const numInput = document.getElementById('new-player-num');
+      const nameInput = document.getElementById('new-player-name');
+      const posInput = document.getElementById('new-player-pos');
+
+      const num = parseInt(numInput.value, 10);
+      const name = nameInput.value.trim();
+      const pos = posInput.value;
+
+      if (!num || !name) return;
+
+      const newPlayer = {
+        id: 'p_' + Date.now(),
+        num,
+        name,
+        pos
+      };
+
+      state.roster.push(newPlayer);
+      numInput.value = '';
+      nameInput.value = '';
+
+      saveState();
+      renderRosterList();
+      renderLiberoBench();
+      showToast(`#${num} ${name} (${pos}) を登録しました`);
+    }
+
+    function deletePlayer(id) {
+      state.roster = state.roster.filter(p => p.id !== id);
+      // コート配置からも除外
+      for (const pos of ['1', '2', '3', '4', '5', '6']) {
+        if (state.homeSlots[pos]?.playerId === id) state.homeSlots[pos].playerId = null;
+        if (state.homeSlots[pos]?.replacedByLiberoId === id) state.homeSlots[pos].replacedByLiberoId = null;
+      }
+      saveState();
+      renderRosterList();
+      renderAll();
+    }
+
+    function resetSampleRoster() {
+      state.roster = [...SAMPLE_ROSTER];
+      saveState();
+      renderRosterList();
+      renderAll();
+      showToast('サンプルメンバーに戻しました');
+    }
+
+    // ==================== 汎用モーダル制御 ====================
+    function openModal(id) {
+      const el = document.getElementById(id);
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+    }
+
+    function openHelpModal() {
+      openModal('help-modal');
+    }
+
+    // 起動時実行
+    window.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      renderAll();
+    });
+  </script>
+</body>
+</html>
