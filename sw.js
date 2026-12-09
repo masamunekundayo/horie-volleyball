@@ -1,4 +1,4 @@
-const CACHE_NAME = 'vb-board-v2';
+const CACHE_NAME = 'vb-board-v3';
 const ASSETS = ['./', './index.html'];
 
 self.addEventListener('install', (event) => {
